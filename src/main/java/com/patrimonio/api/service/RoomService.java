@@ -14,9 +14,12 @@ import com.patrimonio.api.dto.RoomResponseDTO;
 import com.patrimonio.api.model.Block;
 import com.patrimonio.api.model.Room;
 import com.patrimonio.api.model.User;
+import com.patrimonio.api.repository.AssignmentResponsibilityRepository;
 import com.patrimonio.api.repository.BlockRepository;
+import com.patrimonio.api.repository.InspectionRepository;
 import com.patrimonio.api.repository.RoomRepository;
 import com.patrimonio.api.repository.UserRepository;
+import com.patrimonio.api.repository.PatrimonyRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -28,6 +31,9 @@ public class RoomService {
     private final UserRepository userRepository;
     private final AssignmentResponsibilityService assignmentService;
     private final BlockRepository blockRepository;
+    private final PatrimonyRepository patrimonyRepository;
+    private final InspectionRepository inspectionRepository;
+    private final AssignmentResponsibilityRepository assignmentResponsibilityRepository;
 
     @Transactional(readOnly = true)
     public List<RoomResponseDTO> listAll(String email, boolean administrador){
@@ -41,7 +47,10 @@ public class RoomService {
 
         List<Room> salas = assignmentService.buscarSalasDoUsuario(usuario.getId());
 
-        return salas.stream().map(RoomResponseDTO::fromEntity).toList();
+        return salas.stream()
+                .filter(sala -> Boolean.TRUE.equals(sala.getAtivo()))
+                .filter(sala -> Boolean.TRUE.equals(sala.getBloco().getAtivo()))
+                .map(RoomResponseDTO::fromEntity).toList();
     }
 
     @Transactional 
@@ -70,6 +79,7 @@ public class RoomService {
         sala.setBloco(bloco);
         sala.setCodigo(codigo);
         sala.setNome(nome);
+        sala.setAtivo(true);
 
         sala.setCriadoEm(LocalDateTime.now());
 
@@ -112,4 +122,53 @@ public class RoomService {
 
         return RoomResponseDTO.fromEntity(roomRepository.save(sala));
     }
+
+    
+    @Transactional
+    public RoomResponseDTO alterarSituacao(UUID id, boolean ativo) {
+
+        Room sala = roomRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Sala não encontrada."));
+
+        if (Boolean.valueOf(ativo).equals(sala.getAtivo())) {
+
+            return RoomResponseDTO.fromEntity(sala);
+        }
+
+        if (ativo) {
+
+            if (!Boolean.TRUE.equals(sala.getBloco().getAtivo())) {
+
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Não é possível reativar uma sala de um bloco inativo.");
+            }
+
+        } else {
+
+            boolean possuiPatrimonios = !patrimonyRepository.findByRoom_IdIn(List.of(id)).isEmpty();
+
+            if (possuiPatrimonios) {
+
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Não é possível desativar uma sala com patrimônios vinculados.");
+            }
+
+            boolean possuiConferenciasAbertas = inspectionRepository.existsBySala_IdAndStatusIn(id, List.of("PENDENTE", "EM_ANDAMENTO"));
+
+            if (possuiConferenciasAbertas) {
+
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Não é possível desativar uma sala com conferências pendentes ou em andamento.");
+            }
+
+            boolean possuiAtribuicoesAtivas = assignmentResponsibilityRepository.existsBySala_IdAndAtivoTrue(id);
+
+            if (possuiAtribuicoesAtivas) {
+                
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Não é possível desativar uma sala com atribuições de responsabilidade ativas.");
+            }
+        }
+
+        sala.setAtivo(ativo);
+
+        return RoomResponseDTO.fromEntity(roomRepository.save(sala));
+    }
+
 }

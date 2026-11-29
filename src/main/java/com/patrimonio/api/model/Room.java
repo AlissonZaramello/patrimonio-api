@@ -33,6 +33,9 @@ public class Room {
     @Column(nullable = false)
     private String nome;
 
+    @Column(nullable = false)
+    private Boolean ativo = true;
+
     @Column(name = "criado_em", updatable = false)
     private LocalDateTime criadoEm;
 }

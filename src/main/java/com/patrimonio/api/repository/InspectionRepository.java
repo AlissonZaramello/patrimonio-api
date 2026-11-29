@@ -22,6 +22,8 @@ public interface InspectionRepository extends JpaRepository<Inspection, UUID> {
 
     long countByCiclo_Id(UUID cicloId);
 
+    boolean existsBySala_IdAndStatusIn(UUID salaId, List<String> status);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)Optional<Inspection> findComBloqueioById(UUID id);
     
 }

@@ -14,16 +14,20 @@ public class RoomResponseDTO {
 
     private UUID id;
     private String nomeBloco;
+    private UUID blocoId;
     private String codigo;
     private String nome;
+    private Boolean ativo;
     private LocalDateTime criadoEm;
 
     public static RoomResponseDTO fromEntity(Room room){
         return new RoomResponseDTO(
             room.getId(),
             room.getBloco().getNome(),
+            room.getBloco().getId(),
             room.getCodigo(),
             room.getNome(),
+            room.getAtivo(),
             room.getCriadoEm()
         );
     }    

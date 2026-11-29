@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -53,6 +54,22 @@ public class RoomController {
         validarAdministrador(autenticacao);
 
         return ResponseEntity.ok(roomService.atualizar(id, dados));
+    }
+
+    @PatchMapping("/{id}/desativar")
+    public ResponseEntity<RoomResponseDTO> desativar(@PathVariable UUID id, Authentication autenticacao) {
+
+        validarAdministrador(autenticacao);
+
+        return ResponseEntity.ok(roomService.alterarSituacao(id, false));
+    }
+
+    @PatchMapping("/{id}/reativar")
+    public ResponseEntity<RoomResponseDTO> reativar(@PathVariable UUID id, Authentication autenticacao) {
+
+        validarAdministrador(autenticacao);
+
+        return ResponseEntity.ok(roomService.alterarSituacao(id, true));
     }
 
     private void validarAdministrador(Authentication autenticacao) {
