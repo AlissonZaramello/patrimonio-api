@@ -30,6 +30,7 @@ public class InspectionQueryService {
     public record InspectionResponse(
             UUID id,
             UUID cicloId,
+            String cicloNome,
             UUID salaId,
             String salaNome,
             String salaCodigo,
@@ -97,6 +98,7 @@ public class InspectionQueryService {
         return new InspectionResponse(
                 conferencia.getId(),
                 conferencia.getCiclo() != null ? conferencia.getCiclo().getId() : null,
+                conferencia.getCiclo() != null ? conferencia.getCiclo().getNome() : null,
                 conferencia.getSala().getId(),
                 conferencia.getSala().getNome(),
                 conferencia.getSala().getCodigo(),

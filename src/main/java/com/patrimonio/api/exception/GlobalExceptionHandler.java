@@ -7,6 +7,8 @@ import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -53,7 +55,36 @@ public class GlobalExceptionHandler {
 
         corpo.put("erros", erros);
 
+        String mensagem = ex.getBindingResult().getFieldErrors().stream()
+        .map(erro -> erro.getDefaultMessage())
+        .filter(msg -> msg != null && !msg.isBlank())
+        .findFirst()
+        .orElse("Os dados informados são inválidos.");
+
+        corpo.put("mensagem", mensagem);
+
         return new ResponseEntity<>(corpo, HttpStatus.BAD_REQUEST);
+    }
+
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<Map<String, Object>> handleResponseStatus(ResponseStatusException ex) {
+
+        HttpStatusCode status = ex.getStatusCode();
+
+        String mensagem = ex.getReason();
+
+        if (mensagem == null || mensagem.isBlank()) {
+            mensagem = "Não foi possível concluir a operação.";
+        }
+
+        Map<String, Object> corpo = new HashMap<>();
+
+        corpo.put("timestamp", LocalDateTime.now());
+        corpo.put("status", status.value());
+        corpo.put("mensagem", mensagem);
+
+        return ResponseEntity.status(status).body(corpo);
     }
 
     private ResponseEntity<Map<String, Object>> criarResposta( HttpStatus status, String mensagem) {

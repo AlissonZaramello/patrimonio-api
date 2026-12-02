@@ -20,4 +20,6 @@ public interface PatrimonyRepository extends JpaRepository<Patrimony, UUID> {
     Optional<Patrimony> findByTagNfc_UuidTag(String uuidTag);
 
     boolean existsByNumeroTombo(String numeroTombo);
+
+    boolean existsByNumeroTomboAndIdNot(String numeroTombo, UUID id);
 }

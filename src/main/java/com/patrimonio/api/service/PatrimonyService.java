@@ -16,8 +16,11 @@ import com.patrimonio.api.exception.RegraNegocioException;
 import com.patrimonio.api.exception.RecursoNaoEncontradoException;
 import com.patrimonio.api.model.Patrimony;
 import com.patrimonio.api.model.TagNfc;
+import com.patrimonio.api.model.PatrimonyCategory;
 import com.patrimonio.api.repository.RoomRepository;
 import com.patrimonio.api.repository.TagNfcRepository;
+import com.patrimonio.api.repository.PatrimonyCategoryRepository;
+import com.patrimonio.api.dto.PatrimonyUpdateDTO;
 
 import java.time.LocalDateTime;
 
@@ -32,6 +35,7 @@ public class PatrimonyService {
     private final AssignmentResponsibilityService assignmentService;
     private final RoomRepository salaRepository;
     private final TagNfcRepository tagNfcRepository;
+    private final PatrimonyCategoryRepository categoriaRepository;
 
     @Transactional(readOnly = true) 
     public List<PatrimonyResponseDTO> listAll(String email, boolean administrador){
@@ -55,7 +59,6 @@ public class PatrimonyService {
         }
         
         List<UUID> salaIds = salas.stream().map(Room::getId).toList();
-
         // Busca somente os patrimônios dessas salas
         return patrimonyRepository.findByRoom_IdIn(salaIds).stream().map(PatrimonyResponseDTO::fromEntity).toList();
     }
@@ -71,6 +74,18 @@ public class PatrimonyService {
         }
 
         Room sala = salaRepository.findById(requisicao.salaId()).orElseThrow(() -> new RecursoNaoEncontradoException("Sala não encontrada."));
+
+        PatrimonyCategory categoria = null;
+
+        if (requisicao.categoriaId() != null) {
+
+            categoria = categoriaRepository.findById(requisicao.categoriaId()).orElseThrow(() -> new RecursoNaoEncontradoException("Categoria de patrimônio não encontrada."));
+
+            if (!Boolean.TRUE.equals(categoria.getAtivo())) {
+
+                throw new RegraNegocioException("A categoria informada está inativa.");
+            }
+        }
 
         TagNfc tag = null;
 
@@ -101,6 +116,7 @@ public class PatrimonyService {
         patrimonio.setEstadoConservacao(requisicao.estadoConservacao().trim());
         patrimonio.setFotoUrl(requisicao.fotoUrl());
         patrimonio.setRoom(sala);
+        patrimonio.setCategoria(categoria);
         patrimonio.setTagNfc(tag);
         patrimonio.setAtivo(requisicao.ativo() == null ? true : requisicao.ativo());
         patrimonio.setCriadoEm(LocalDateTime.now());
@@ -109,4 +125,45 @@ public class PatrimonyService {
 
         return PatrimonyResponseDTO.fromEntity(salvo);
     }
+
+    @Transactional
+    public PatrimonyResponseDTO atualizar(UUID id, PatrimonyUpdateDTO requisicao) {
+
+        Patrimony patrimonio = patrimonyRepository.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Patrimônio não encontrado."));
+
+        String numeroTombo = requisicao.numeroTombo().trim();
+
+        if (patrimonyRepository.existsByNumeroTomboAndIdNot(numeroTombo, id)) {
+
+            throw new RegraNegocioException("Já existe outro patrimônio com este número de tombo.");
+        }
+
+        PatrimonyCategory categoria = null;
+
+        if (requisicao.categoriaId() != null) {
+
+            categoria = categoriaRepository.findById(requisicao.categoriaId()).orElseThrow(() -> new RecursoNaoEncontradoException("Categoria não encontrada."));
+
+            boolean mesmaCategoria = patrimonio.getCategoria() != null && patrimonio.getCategoria().getId().equals(categoria.getId());
+
+            if (!Boolean.TRUE.equals(categoria.getAtivo()) && !mesmaCategoria) {
+
+                throw new RegraNegocioException("Não é possível vincular uma categoria inativa.");
+            }
+        }
+
+        patrimonio.setNumeroTombo(numeroTombo);
+        patrimonio.setDescricao(requisicao.descricao());
+        patrimonio.setValorAquisicao(requisicao.valorAquisicao());
+        patrimonio.setDataAquisicao(requisicao.dataAquisicao());
+        patrimonio.setEstadoConservacao(requisicao.estadoConservacao().trim());
+        patrimonio.setFotoUrl(requisicao.fotoUrl());
+        patrimonio.setCategoria(categoria);
+        patrimonio.setAtualizadoEm(LocalDateTime.now());
+
+        Patrimony salvo = patrimonyRepository.saveAndFlush(patrimonio);
+
+        return PatrimonyResponseDTO.fromEntity(salvo);
+    }
+
 }

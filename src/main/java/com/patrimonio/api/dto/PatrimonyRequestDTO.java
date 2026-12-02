@@ -16,6 +16,7 @@ public record PatrimonyRequestDTO(
         @NotBlank String estadoConservacao,
         String fotoUrl,
         @NotNull UUID salaId,
+        @NotNull UUID categoriaId,
         UUID tagNfcId,
         Boolean ativo
 ) {}
